@@ -15,6 +15,7 @@ import 'app_settings.dart';
 import 'app_shortcuts.dart';
 import 'deep_link_listener.dart';
 import 'router.dart';
+import 'usage_heartbeat_lifecycle.dart';
 
 /// The app theme: [PaperTheme.dark] with the immersive-mode system bar
 /// style on every app bar, so routes don't reset it.
@@ -52,7 +53,9 @@ class PaperApp extends ConsumerWidget {
       builder: (context, child) => _ReduceMotion(
         child: AppShortcuts(
           child: SyncLifecycle(
-            child: DeepLinkListener(child: child ?? const SizedBox.shrink()),
+            child: UsageHeartbeatLifecycle(
+              child: DeepLinkListener(child: child ?? const SizedBox.shrink()),
+            ),
           ),
         ),
       ),

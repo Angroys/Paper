@@ -797,14 +797,32 @@ class _SyncSection extends ConsumerWidget {
   }
 }
 
-class _AboutSection extends StatelessWidget {
+class _AboutSection extends ConsumerWidget {
   const _AboutSection();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final shareUsage = ref.watch(shareUsageProvider);
     return _Rows(
       children: <Widget>[
+        // The anonymous daily check-in (lib/core/usage_heartbeat.dart).
+        // Offline-only builds never send it, so they don't show the switch.
+        if (!ref.watch(offlineOnlyProvider))
+          PaperListRow(
+            title: l10n.settingsShareUsage,
+            description: l10n.settingsShareUsageBody,
+            alignTop: true,
+            trailing: PaperCheckbox(
+              key: const ValueKey<String>('settings-share-usage'),
+              size: 20,
+              value: shareUsage,
+              semanticLabel: l10n.settingsShareUsage,
+              focusGap: PaperWeb.gray900,
+              onChanged: (v) =>
+                  ref.read(shareUsageProvider.notifier).set(v ?? false),
+            ),
+          ),
         PaperListRow(
           title: l10n.aboutVersion(kAppVersion),
           titleColor: PaperWeb.gray400,
