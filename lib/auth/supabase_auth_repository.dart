@@ -210,10 +210,6 @@ class SupabaseAuthRepository implements AuthRepository {
     return session;
   }
 
-  /// [freshSession] as supabase-js JSON, for the `@supabase/ssr` cookie.
-  Future<Map<String, Object?>?> freshSessionJson() async =>
-      (await freshSession())?.toJson().cast<String, Object?>();
-
   Future<void> dispose() async {
     await _sub?.cancel();
     await _states.close();
