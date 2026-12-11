@@ -267,4 +267,18 @@ void main() {
     await tester.pump();
     expect(find.text('Cache cleared.'), findsOneWidget);
   });
+
+  testWidgets('share anonymous usage count is on by default and persists', (
+    tester,
+  ) async {
+    await pump(tester);
+    final key = find.byKey(const ValueKey<String>('settings-share-usage'));
+    await tester.ensureVisible(key);
+    expect(find.text('Share anonymous usage count'), findsOneWidget);
+    expect(tester.widget<PaperCheckbox>(key).value, isTrue);
+    await tester.tap(key);
+    await tester.pump();
+    expect(prefs.getBool(PrefKeys.shareUsageCount), isFalse);
+    expect(tester.widget<PaperCheckbox>(key).value, isFalse);
+  });
 }

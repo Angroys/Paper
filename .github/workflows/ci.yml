@@ -90,12 +90,17 @@ jobs:
         run: bash scripts/ci/version.sh
 
       - name: Build APK (debug, unsigned)
+        # APP_VERSION: shown in Settings › About and sent in the anonymous
+        # daily check-in (lib/core/usage_heartbeat.dart).
+        env:
+          VER: ${{ steps.meta.outputs.ver }}
         run: |
           flutter build apk --debug \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=PAPER_API_BASE_URL="$PAPER_API_BASE_URL" \
-            --dart-define=PAPER_OFFLINE_ONLY="$PAPER_OFFLINE_ONLY"
+            --dart-define=PAPER_OFFLINE_ONLY="$PAPER_OFFLINE_ONLY" \
+            --dart-define=APP_VERSION="$VER"
 
       - name: Stage APK
         env:
@@ -135,12 +140,17 @@ jobs:
         run: bash scripts/ci/version.sh
 
       - name: Build Windows (${{ env.BUILD_MODE }})
+        # APP_VERSION: shown in Settings › About and sent in the anonymous
+        # daily check-in (lib/core/usage_heartbeat.dart).
+        env:
+          VER: ${{ steps.meta.outputs.ver }}
         run: |
           flutter build windows "--${BUILD_MODE}" \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=PAPER_API_BASE_URL="$PAPER_API_BASE_URL" \
-            --dart-define=PAPER_OFFLINE_ONLY="$PAPER_OFFLINE_ONLY"
+            --dart-define=PAPER_OFFLINE_ONLY="$PAPER_OFFLINE_ONLY" \
+            --dart-define=APP_VERSION="$VER"
 
       - name: Zip portable build
         shell: pwsh
@@ -201,12 +211,17 @@ jobs:
       # Debug only. The debug .app is built for the runner's architecture,
       # i.e. arm64-only on macos-latest (Apple Silicon); no Intel slice.
       - name: Build macOS (debug)
+        # APP_VERSION: shown in Settings › About and sent in the anonymous
+        # daily check-in (lib/core/usage_heartbeat.dart).
+        env:
+          VER: ${{ steps.meta.outputs.ver }}
         run: |
           flutter build macos --debug \
             --dart-define=SUPABASE_URL="$SUPABASE_URL" \
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
             --dart-define=PAPER_API_BASE_URL="$PAPER_API_BASE_URL" \
-            --dart-define=PAPER_OFFLINE_ONLY="$PAPER_OFFLINE_ONLY"
+            --dart-define=PAPER_OFFLINE_ONLY="$PAPER_OFFLINE_ONLY" \
+            --dart-define=APP_VERSION="$VER"
 
       - name: Package DMG (unsigned)
         env:

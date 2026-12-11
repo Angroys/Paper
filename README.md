@@ -232,6 +232,30 @@ How each platform registers the scheme:
   screen offers a **"paste the link"** field. Copy the `paper://auth-callback`
   URL from the browser and paste it there.
 
+## Anonymous usage count
+
+Paper is not on an app store, so there are no store stats. To know how many
+people use it, the app sends one anonymous check-in per day.
+
+- **What is sent.** a random install ID made on this device (a UUID, not
+  linked to your account), the platform (android, windows or macos), the app
+  version, the major OS version (for example `14` or `11`), the language
+  setting (for example `en-US`) and whether someone is signed in (true or
+  false). Never your user ID, email, papers or notes.
+- **When.** at most once per UTC day, only when online. If it fails, nothing
+  is shown and it tries again later, at most once an hour.
+- **Why.** to count daily, weekly and monthly users and see which platforms
+  and versions are in use.
+- **Where it goes.** `POST <PAPER_API_BASE_URL>/api/app/heartbeat` on
+  paper.college. It stores one row per install per day and no IP address.
+- **How to turn it off.** Settings › About › "Share anonymous usage count".
+  When it is off, nothing is sent. Offline-only and unconfigured builds never
+  send it.
+- **Code.** `lib/core/usage_heartbeat.dart` (what is sent and when),
+  `lib/app/usage_heartbeat_lifecycle.dart` (when it is tried) and the switch
+  in `lib/features/settings/settings_screen.dart`. The server side is
+  `src/app/api/app/heartbeat/route.ts` in the paper.college repo.
+
 ## Offline and sync
 
 - **Local-first.** All library metadata, highlights and notes live in SQLite

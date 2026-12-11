@@ -1387,6 +1387,14 @@
   "@selectionLookUpGlossary": {
     "description": "SelectionPopover overflow item. Max 24 chars."
   },
+  "settingsShareUsage": "Share anonymous usage count",
+  "@settingsShareUsage": {
+    "description": "Settings › About checkbox: the anonymous daily check-in. Max 40 chars."
+  },
+  "settingsShareUsageBody": "Once a day Paper sends a random install ID, its version, your OS version, language and whether you are signed in. Never your account.",
+  "@settingsShareUsageBody": {
+    "description": "Subtitle under settingsShareUsage. Lists exactly what is sent."
+  },
   "settingsTitle": "Settings",
   "@settingsTitle": {
     "description": "Settings screen title. Max 18 chars."

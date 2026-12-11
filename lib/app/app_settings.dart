@@ -16,6 +16,7 @@ abstract final class PrefKeys {
   static const String singleKeyShortcuts = 'settings.reader.singleKeyShortcuts';
   static const String panelStyle = 'settings.reader.panelStyle';
   static const String autoSwitchToPen = 'settings.reader.autoSwitchToPen';
+  static const String shareUsageCount = 'settings.shareUsageCount';
 }
 
 /// Settings › Appearance › Reduce motion: System (false) / On (true).
@@ -35,6 +36,24 @@ class ReduceMotionController extends Notifier<bool> {
 
 final reduceMotionProvider = NotifierProvider<ReduceMotionController, bool>(
   ReduceMotionController.new,
+);
+
+/// Settings › About › "Share anonymous usage count". On by default. When
+/// off, the daily check-in (lib/core/usage_heartbeat.dart) sends nothing.
+class ShareUsageController extends Notifier<bool> {
+  @override
+  bool build() =>
+      ref.watch(sharedPreferencesProvider)?.getBool(PrefKeys.shareUsageCount) ??
+      true;
+
+  void set(bool on) {
+    state = on;
+    ref.read(sharedPreferencesProvider)?.setBool(PrefKeys.shareUsageCount, on);
+  }
+}
+
+final shareUsageProvider = NotifierProvider<ShareUsageController, bool>(
+  ShareUsageController.new,
 );
 
 /// Settings › Reader › "Side panel style" (tablets in landscape).
