@@ -183,13 +183,23 @@ class UsageHeartbeat {
         'locale': device.locale,
         'signed_in': _signedIn(),
       };
-      final res = await _http
+      final payload = jsonEncode(body);
+      Future<http.Response> post(Uri uri) => _http
           .post(
-            _endpoint,
+            uri,
             headers: const <String, String>{'Content-Type': 'application/json'},
-            body: jsonEncode(body),
+            body: payload,
           )
           .timeout(timeout);
+      var res = await post(_endpoint);
+      // paper.college answers 308 to www.paper.college, and package:http
+      // does not follow redirects for POST. Follow one 307/308 by hand.
+      final location = res.headers['location'];
+      if ((res.statusCode == 307 || res.statusCode == 308) &&
+          location != null) {
+        final target = _endpoint.resolve(location);
+        if (target.scheme == 'https') res = await post(target);
+      }
       final ok = res.statusCode >= 200 && res.statusCode < 300;
       // A 4xx other than 429 will not get better by retrying today.
       final rejected =
