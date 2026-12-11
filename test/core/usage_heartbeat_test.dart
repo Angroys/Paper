@@ -174,6 +174,38 @@ void main() {
     expect(requests, isEmpty);
   });
 
+  test('follows one 308 redirect to the www host', () async {
+    final hb = UsageHeartbeat(
+      prefs: prefs,
+      httpClient: MockClient((request) async {
+        requests.add(request);
+        if (request.url.host == 'paper.college') {
+          return http.Response(
+            '',
+            308,
+            headers: <String, String>{
+              'location': 'https://www.paper.college/api/app/heartbeat',
+            },
+          );
+        }
+        return http.Response('', 204);
+      }),
+      endpoint: heartbeatUri(Uri.parse('https://paper.college')),
+      enabled: () => true,
+      signedIn: () => false,
+      device: () async => _device,
+      appVersion: '1.2.3',
+      now: () => now,
+    );
+    expect(await hb.maybeSend(), isTrue);
+    expect(requests.map((r) => r.url.host), <String>[
+      'paper.college',
+      'www.paper.college',
+    ]);
+    expect(requests.last.body, requests.first.body);
+    expect(prefs.getString(UsagePrefKeys.lastSentDay), '2026-12-11');
+  });
+
   group('osMajorVersion', () {
     test('windows', () {
       expect(
