@@ -103,15 +103,16 @@ Button labels ≤ 24 chars. Requirement notes sit under each button in small tex
 
 | Platform | Button label | Chars | Requirement note |
 | --- | --- | --- | --- |
-| Android tablet | Get it on Google Play | 21 | Android tablets. Android 8.0 or later. **[VERIFY minSdk]** |
+| Android tablet | Download APK | 12 | Android tablets. Android 7.0 or later. Direct download, not on Google Play. |
 | Windows | Download for Windows | 20 | Windows 10 or 11, 64-bit. **[VERIFY]** |
-| macOS | Download for Mac | 16 | macOS 10.15 or later. Apple silicon and Intel. **[VERIFY]** |
+| macOS | Download for Mac | 16 | macOS 12 or later. Apple silicon and Intel. **[VERIFY Intel: CI builds arm64 only]** |
 
 - Auto-detect line (above buttons, when the OS is detected): `Recommended for your device` (27 chars, label not a button).
 - Secondary link under the button row: `Prefer the browser? Open paper.college` → links to `/`.
 - Not-available line (shown to iPhone/iPad/Linux visitors): `Paper isn't on this device yet. You can read in your browser at paper.college.`
-- If the store listings are not live at launch, swap labels to `Download APK`, `Download for Windows`, `Download for Mac` and link the release files. **[VERIFY: store vs. direct download at launch]**
-- Badge note: Google Play, Microsoft Store and Mac App Store badges must use each store's official badge artwork and wording, not this text, when linking to the stores.
+- Android is a direct APK download only. Paper is not on Google Play. The APK button links the release file.
+- If the Microsoft Store or Mac App Store listing is not live at launch, keep `Download for Windows` / `Download for Mac` linked to the release files. **[VERIFY: store vs. direct download at launch]**
+- Badge note: Microsoft Store and Mac App Store badges must use each store's official badge artwork and wording, not this text, when linking to the stores.
 
 ---
 
@@ -180,7 +181,7 @@ Sign in with the same Google or email account you use on paper.college. Your pap
 Not yet. On those devices, you can read in your browser at paper.college.
 
 **Does the Android app work on phones?**
-Paper for Android is designed for tablets. On a phone, paper.college in your browser gives you the best experience. **[VERIFY: phone install allowed / blocked in Play device catalog]**
+Paper for Android is designed for tablets. On a phone, paper.college in your browser gives you the best experience. **[VERIFY: what the APK does on a phone; there is no Play device catalog to block phones]**
 
 **Do I need an account?**
 Yes. The app uses your Paper account to sync your library across devices. Sign in with Google or with your email.
