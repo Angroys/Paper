@@ -1,3 +1,5 @@
+> **Not used.** Paper will not be published on Google Play (decision 2026-12-11, ANG-19). Android ships as a direct APK download from paper.college. Kept for reference only. `check_limits.py` does not scan this folder.
+
 # Google Play listing — Paper (Android tablets)
 
 Source English (en-US). Paste the content of each fenced block as-is.
