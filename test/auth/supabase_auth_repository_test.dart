@@ -252,7 +252,7 @@ void main() {
 
     current = session();
     clearInteractions(gotrue);
-    await repo().freshSessionJson();
+    await repo().accessToken();
     verifyNever(() => gotrue.refreshSession());
   });
 

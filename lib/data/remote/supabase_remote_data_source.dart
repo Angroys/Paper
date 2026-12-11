@@ -17,8 +17,8 @@ import 'remote_data_source.dart';
 /// `<user_id>/<uuid>.pdf` and the row is inserted directly (same as RPR's
 /// browser upload + `POST /api/papers`), figure crops go to `figures`.
 /// URL import calls `POST /api/papers/import` (server-side download with
-/// the SSRF guard, 20 MB cap and PDF title detection) via the
-/// `@supabase/ssr` cookie, see `PaperApiClient`.
+/// the SSRF guard, 20 MB cap and PDF title detection) with Bearer auth,
+/// see `PaperApiClient`.
 class SupabaseRemoteDataSource implements RemoteDataSource {
   SupabaseRemoteDataSource({
     required this._client,

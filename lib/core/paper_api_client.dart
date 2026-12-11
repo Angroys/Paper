@@ -5,13 +5,12 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../domain/errors.dart';
-import 'ssr_auth_cookie.dart';
 
-/// Returns the current Supabase session as supabase-js JSON
-/// (`Session.toJson()`), refreshed so it is valid for a few more minutes;
-/// null when signed out. Throws `OfflineException` if a needed refresh
-/// could not reach the server, `AuthExpiredException` if it was refused.
-typedef FreshSessionJson = Future<Map<String, Object?>?> Function();
+/// Returns the current Supabase access token (JWT), refreshed first so it is
+/// valid for a few more minutes; null when signed out. Throws
+/// `OfflineException` if a needed refresh could not reach the server,
+/// `AuthExpiredException` if it was refused.
+typedef AccessTokenProvider = Future<String?> Function();
 
 /// Status + decoded JSON body of a paper.college API call.
 class ApiResponse {
@@ -33,21 +32,19 @@ class ApiResponse {
 }
 
 /// HTTP client for the paper.college Next.js API (RPR), authenticated with
-/// the `@supabase/ssr` session cookie ([SsrAuthCookie]); RPR routes accept
-/// no bearer token.
+/// `Authorization: Bearer <supabase access token>`. RPR validates the token
+/// and runs the route's queries as that user, so RLS applies.
 class PaperApiClient {
   PaperApiClient({
     required http.Client httpClient,
     required this._baseUri,
-    required this._supabaseUrl,
-    required this._session,
+    required this._accessToken,
     this.timeout = const Duration(seconds: 45),
   }) : _http = httpClient;
 
   final http.Client _http;
   final Uri _baseUri;
-  final String _supabaseUrl;
-  final FreshSessionJson _session;
+  final AccessTokenProvider _accessToken;
   final Duration timeout;
 
   Future<ApiResponse> post(String path, Map<String, Object?> body) =>
@@ -65,20 +62,16 @@ class PaperApiClient {
     Map<String, Object?>? body,
     Map<String, String>? query,
   }) async {
-    final session = await _session();
-    if (session == null) {
+    final token = await _accessToken();
+    if (token == null || token.isEmpty) {
       throw const AuthExpiredException('Not signed in');
     }
-    final cookies = SsrAuthCookie.encodeSessionCookies(
-      supabaseUrl: _supabaseUrl,
-      session: session,
-    );
     final uri = _baseUri.replace(
       path: _joinPath(_baseUri.path, path),
       queryParameters: query,
     );
     final request = http.Request(method, uri)
-      ..headers['Cookie'] = SsrAuthCookie.header(cookies)
+      ..headers['Authorization'] = 'Bearer $token'
       ..headers['Accept'] = 'application/json';
     if (body != null) {
       request.headers['Content-Type'] = 'application/json';
@@ -87,8 +80,6 @@ class PaperApiClient {
     try {
       final streamed = await _http.send(request).timeout(timeout);
       final response = await http.Response.fromStream(streamed);
-      // Set-Cookie (refreshed session) is deliberately ignored: the app owns
-      // its session through supabase_flutter.
       return ApiResponse(response.statusCode, _decode(response.body));
     } on TimeoutException {
       throw const ServerException(504, 'Request timed out');

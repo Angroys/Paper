@@ -8,13 +8,10 @@ import 'package:http/testing.dart';
 import 'package:paper/ai/glossary_remote.dart';
 import 'package:paper/ai/http_ai_service.dart';
 import 'package:paper/core/paper_api_client.dart';
-import 'package:paper/core/ssr_auth_cookie.dart';
 import 'package:paper/data/db/app_database.dart';
 import 'package:paper/domain/domain.dart';
 
 import '../data/fakes.dart';
-
-const _supabaseUrl = 'https://abcdefghijklmnop.supabase.co';
 
 class FakeGlossary implements GlossaryRemote {
   final rows = <Map<String, Object?>>[];
@@ -82,15 +79,7 @@ void main() {
       api: PaperApiClient(
         httpClient: client,
         baseUri: Uri.parse('https://paper.college'),
-        supabaseUrl: _supabaseUrl,
-        session: () async => auth.isSignedIn
-            ? {
-                'access_token': 'jwt',
-                'refresh_token': 'secret-refresh',
-                'expires_at': 4102444800,
-                'user': {'id': userId},
-              }
-            : null,
+        accessToken: () async => auth.isSignedIn ? 'jwt' : null,
       ),
       glossaryRemote: glossary,
       db: db,
@@ -119,7 +108,7 @@ void main() {
     highlightId: 'h1',
   );
 
-  test('explain sends the ssr cookie and maps the answer', () async {
+  test('explain sends the bearer token and maps the answer', () async {
     handler = (_) => json({'explanation': 'Turns scores into odds.'});
     final r = await ai.explain(request);
     final e = (r as AiSuccess<Explanation>).value;
@@ -134,13 +123,8 @@ void main() {
       'contextBefore': 'apply a',
       'paperTitle': 'Attention',
     });
-    final cookie = req.headers['Cookie']!;
-    expect(cookie, startsWith('sb-abcdefghijklmnop-auth-token=base64-'));
-    final session =
-        jsonDecode(SsrAuthCookie.decodeValue(cookie.split('=')[1])) as Map;
-    expect(session['access_token'], 'jwt');
-    expect(session['refresh_token'], '', reason: 'never sent');
-    expect(req.headers['Authorization'], isNull);
+    expect(req.headers['Authorization'], 'Bearer jwt');
+    expect(req.headers['Cookie'], isNull, reason: 'no forged ssr cookie');
 
     expect(glossary.rows.single['normalized_term'], 'softmax');
     expect(glossary.rows.single['highlight_id'], 'h1');

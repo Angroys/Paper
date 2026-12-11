@@ -77,7 +77,7 @@ final httpClientProvider = Provider<http.Client>((ref) {
   return client;
 });
 
-/// paper.college API client (`@supabase/ssr` cookie auth); null when the
+/// paper.college API client (Bearer access-token auth); null when the
 /// build is not configured.
 final paperApiClientProvider = Provider<PaperApiClient?>((ref) {
   if (ref.watch(offlineOnlyProvider)) return null;
@@ -86,8 +86,7 @@ final paperApiClientProvider = Provider<PaperApiClient?>((ref) {
   return PaperApiClient(
     httpClient: ref.watch(httpClientProvider),
     baseUri: env.paperApiBaseUri,
-    supabaseUrl: env.supabaseUrl,
-    session: ref.watch(freshSessionJsonProvider),
+    accessToken: ref.watch(accessTokenProvider),
   );
 });
 

@@ -24,8 +24,7 @@ String normalizeTerm(String term) => term
     .toLowerCase();
 
 /// [AiService] over RPR's Next.js AI routes, authenticated with the
-/// `@supabase/ssr` session cookie (`PaperApiClient`); RPR accepts no bearer
-/// token, and needs no change for this.
+/// Supabase access token as `Authorization: Bearer` (`PaperApiClient`).
 ///
 /// | Call       | Route                                   | Success body |
 /// | ---------- | --------------------------------------- | ------------ |

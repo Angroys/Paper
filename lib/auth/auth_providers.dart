@@ -39,11 +39,11 @@ final authErrorsProvider = StreamProvider<AuthFailedException>((ref) {
       : const Stream<AuthFailedException>.empty();
 });
 
-/// Fresh session JSON for the `@supabase/ssr` cookie (null signed out).
-final freshSessionJsonProvider = Provider<FreshSessionJson>((ref) {
+/// Fresh Supabase access token for the paper.college API's
+/// `Authorization: Bearer` header (null signed out).
+final accessTokenProvider = Provider<AccessTokenProvider>((ref) {
   final repo = ref.watch(authRepositoryProvider);
-  if (repo is SupabaseAuthRepository) return repo.freshSessionJson;
-  return () async => null;
+  return repo.accessToken;
 });
 
 /// Online build with Supabase configured and nobody signed in: the app

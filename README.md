@@ -23,7 +23,7 @@ iOS/iPhone and Linux are not v1 targets.
 | --- | --- |
 | `lib/main.dart` | Entry point: window setup, `ProviderScope`, boot |
 | `lib/app/` | `App`, `go_router` router and routes, `AppShell` (adaptive nav), app-level shortcuts and commands, persisted settings, deep-link listener |
-| `lib/core/` | `Env` (compile-time config), paper.college API client, `@supabase/ssr` cookie encoder, connectivity, deep-link service, window classes, desktop window |
+| `lib/core/` | `Env` (compile-time config), paper.college API client (Bearer auth), connectivity, deep-link service, window classes, desktop window |
 | `lib/theme/` | Design tokens (`paper_tokens.dart`, generated from `design/tokens`), theme extensions, motion |
 | `lib/l10n/` | `app_en.arb`. `flutter gen-l10n` writes `app_localizations*.dart` from it |
 | `lib/domain/` | Models, repository/service interfaces, errors. Pure Dart |
@@ -269,20 +269,11 @@ Explain, re-explain, glossary, glossary rating and visual aids call the
 existing paper.college (RPR) Next.js routes (`lib/ai/http_ai_service.dart`).
 They are online only, and the app has no on-device model.
 
-- **Auth coupling.** These routes accept **cookies only**, with no
-  `Authorization: Bearer` support. The app sends its Supabase session the way
-  a browser would, as the `@supabase/ssr` auth cookie
-  (`lib/core/ssr_auth_cookie.dart`):
-  - The cookie is named `sb-<project-ref>-auth-token`.
-  - The value is `base64-` plus the base64url (unpadded) of the session JSON.
-  - Values longer than 3180 characters are chunked into `<name>.0`,
-    `<name>.1` and so on.
-  - The app refreshes the session first and **blanks the refresh token**, so
-    the server can never rotate it. Any `Set-Cookie` in the response is
-    ignored.
-- **Risk.** This depends on RPR's internal cookie format. If
-  `@supabase/ssr` changes it, AI calls start failing with "AI unavailable".
-  The planned follow-up is to add Bearer-token support to the RPR routes.
+- **Auth.** The app sends `Authorization: Bearer <supabase access token>`
+  (`lib/core/paper_api_client.dart`). It refreshes the session first when the
+  token is about to expire. RPR checks the token with Supabase and runs the
+  route's queries as that user, so RLS applies. The refresh token never
+  leaves the device.
 - **Visual aids** open **externally** in the browser or system player. v1
   has no in-app player.
 - **Offline vs unavailable.** The UI tells these two states apart:
@@ -422,7 +413,5 @@ All builds are **unsigned**, so each OS warns before running them.
 - Imports are limited to **20 MB** per PDF, the same cap as RPR.
 - Highlight colour, notes on text highlights, page notes and reading position
   are device-only (see [Offline and sync](#offline-and-sync)).
-- AI depends on RPR's `@supabase/ssr` cookie format (see
-  [AI features](#ai-features)).
 - The performance checklist **P1–P14** (`design/specs/motion.md`) still
   needs profiling on real devices. It is not covered by automated tests.

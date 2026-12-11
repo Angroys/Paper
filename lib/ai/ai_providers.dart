@@ -11,7 +11,7 @@ import 'glossary_remote.dart';
 import 'http_ai_service.dart';
 import 'unavailable_ai_service.dart';
 
-/// AI over the paper.college API ([HttpAiService], `@supabase/ssr` cookie
+/// AI over the paper.college API ([HttpAiService], Bearer access-token
 /// auth). Unconfigured builds get [UnavailableAiService] (notConfigured).
 final aiServiceProvider = Provider<AiService>((ref) {
   // Offline-only builds hide every AI entry point; nothing is built.
