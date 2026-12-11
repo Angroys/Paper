@@ -127,24 +127,18 @@ Future<UsageDevice?> currentUsageDevice() async {
 
 class UsageHeartbeat {
   UsageHeartbeat({
-    required SharedPreferences prefs,
+    required this._prefs,
     required http.Client httpClient,
-    required Uri endpoint,
-    required bool Function() enabled,
-    required bool Function() signedIn,
-    required Future<UsageDevice?> Function() device,
-    required String appVersion,
+    required this._endpoint,
+    required this._enabled,
+    required this._signedIn,
+    required this._device,
+    required this._appVersion,
     DateTime Function()? now,
     Uuid? uuid,
     this.retryGap = const Duration(hours: 1),
     this.timeout = const Duration(seconds: 15),
-  }) : _prefs = prefs,
-       _http = httpClient,
-       _endpoint = endpoint,
-       _enabled = enabled,
-       _signedIn = signedIn,
-       _device = device,
-       _appVersion = appVersion,
+  }) : _http = httpClient,
        _now = now ?? DateTime.now,
        _uuid = uuid ?? const Uuid();
 
