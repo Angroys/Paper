@@ -23,6 +23,7 @@ import 'widgets/figure_popover.dart';
 import 'widgets/highlight_layer.dart';
 import 'widgets/input_capture.dart';
 import 'widgets/page_overlay.dart';
+import 'text_layer_probe.dart';
 
 /// What the reader screen hands the viewport.
 @immutable
@@ -215,15 +216,15 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
   }
 
   Future<void> _detectTextLayer(int pageCount) async {
-    final probe = math.min(3, pageCount);
-    for (var p = 1; p <= probe; p++) {
+    for (final p in textLayerProbePages(pageCount)) {
       final t = await _pageText(p);
+      if (!mounted) return;
       if (t != null && !t.isEmpty) {
         _ctrl.setTextLayerAvailable(true);
         return;
       }
     }
-    if (mounted) _ctrl.setTextLayerAvailable(false);
+    _ctrl.setTextLayerAvailable(false);
   }
 
   void _onPageChanged(int? page) {

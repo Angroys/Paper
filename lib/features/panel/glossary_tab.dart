@@ -16,6 +16,7 @@ import '../../ui/ui.dart';
 import '../reader/reader_controller.dart';
 import 'ai_states.dart';
 import 'definition_editor.dart';
+import 'definition_source.dart';
 import 'explanation_text.dart';
 import 'glossary_export.dart';
 import 'panel_session.dart';
@@ -393,6 +394,15 @@ class _GlossaryTermTileState extends ConsumerState<GlossaryTermTile> {
                 ),
               if (highlight != null) ...<Widget>[
                 const SizedBox(height: PaperSpacing.tw3),
+                if (hasExplanation) ...<Widget>[
+                  DefinitionSourceNote(
+                    term: highlight.selectedText,
+                    contextBefore: highlight.contextBefore ?? '',
+                    contextAfter: highlight.contextAfter ?? '',
+                    alreadyShown: buildSourceSentence(highlight),
+                  ),
+                  const SizedBox(height: PaperSpacing.tw2),
+                ],
                 TermSource(
                   highlight: highlight,
                   onJumpToHighlight: () =>

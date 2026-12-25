@@ -12,10 +12,13 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/paper_tokens.dart';
 import '../../theme/theme_x.dart';
 import '../../ui/ui.dart';
+import '../reader/reader_controller.dart';
 import 'ai_states.dart';
+import 'definition_source.dart';
 import 'explanation_text.dart';
 import 'panel_session.dart';
 import 'reader_side_panel.dart';
+import 'typed_term_field.dart';
 
 const TextStyle _xs = TextStyle(
   fontFamily: PaperTypography.sans,
@@ -49,12 +52,17 @@ class ExplanationTab extends ConsumerWidget {
       );
     }
 
+    final hasText = ref.watch(
+      readerControllerProvider(panel.paperId).select((s) => s.hasTextLayer),
+    );
     final entries = stack.entries;
     final Widget body;
     if (entries.isEmpty) {
       body = PanelEmptyState(
         title: l10n.explanationEmptyTitle,
-        body: l10n.explanationEmptyBody,
+        body: hasText
+            ? l10n.explanationEmptyBody
+            : l10n.explanationEmptyBodyNoText,
       );
     } else {
       // New cards prepend with no animation (web parity).
@@ -86,6 +94,7 @@ class ExplanationTab extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (!online) const AiOfflineStrip(),
+        if (!hasText) TypedTermField(paperId: panel.paperId),
         Expanded(child: body),
       ],
     );
@@ -102,6 +111,7 @@ class ExplanationCard extends ConsumerWidget {
     required this.online,
     required this.panel,
     this.onDismiss,
+    this.onMinimize,
   });
 
   final ExplanationEntry entry;
@@ -110,6 +120,9 @@ class ExplanationCard extends ConsumerWidget {
 
   /// The `×`; defaults to removing the card from the stack.
   final VoidCallback? onDismiss;
+
+  /// Folds the floating popover so the page shows; null in the tab.
+  final VoidCallback? onMinimize;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -131,6 +144,19 @@ class ExplanationCard extends ConsumerWidget {
           ),
         ),
         const SizedBox(width: PaperSpacing.tw2),
+        if (onMinimize != null)
+          Transform.translate(
+            offset: const Offset(0, -4),
+            child: PaperIconButton(
+              size: PaperIconButtonSize.s24,
+              tone: error
+                  ? PaperIconButtonTone.error
+                  : PaperIconButtonTone.neutral,
+              tooltip: l10n.explanationMinimize,
+              icon: const PaperIcon(PaperIcons.chevronDown),
+              onPressed: onMinimize,
+            ),
+          ),
         Transform.translate(
           offset: const Offset(4, -4),
           child: PaperIconButton(
@@ -308,6 +334,14 @@ class _CompleteBody extends ConsumerWidget {
           const SizedBox(height: PaperSpacing.tw2),
         ],
         ExplanationText(text: text, style: bodyStyle),
+        if (text.trim().isNotEmpty) ...<Widget>[
+          const SizedBox(height: PaperSpacing.tw3),
+          DefinitionSourceNote(
+            term: entry.request.term,
+            contextBefore: entry.request.contextBefore ?? '',
+            contextAfter: entry.request.contextAfter ?? '',
+          ),
+        ],
         if (entry.reexplainFailed) ...<Widget>[
           const SizedBox(height: PaperSpacing.tw2),
           Text(

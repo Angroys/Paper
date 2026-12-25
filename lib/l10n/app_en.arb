@@ -402,6 +402,34 @@
   "@explanationEmptyBody": {
     "description": "Explanation tab empty body. Max 100 chars."
   },
+  "explanationEmptyBodyNoText": "This PDF has no selectable text. Type a term above to get a plain-English explanation.",
+  "@explanationEmptyBodyNoText": {
+    "description": "Explanation tab empty body for scanned PDFs. Max 100 chars."
+  },
+  "explanationTypeTerm": "Type a term from this page",
+  "@explanationTypeTerm": {
+    "description": "Hint of the term field for PDFs without selectable text."
+  },
+  "explanationMinimize": "Show the page",
+  "@explanationMinimize": {
+    "description": "Tooltip: folds the floating explanation to one row."
+  },
+  "explanationExpand": "Show the explanation",
+  "@explanationExpand": {
+    "description": "Tooltip: opens the folded floating explanation again."
+  },
+  "definitionFromPaper": "Defined in the paper",
+  "@definitionFromPaper": {
+    "description": "Label above the paper's own defining sentence."
+  },
+  "definitionGeneral": "General explanation. No definition found in the text around this term.",
+  "@definitionGeneral": {
+    "description": "Shown when the text around a term does not define it."
+  },
+  "definitionGeneralNoText": "General explanation. No text from the paper was checked.",
+  "@definitionGeneralNoText": {
+    "description": "Shown when there is no paper text around the term, such as a typed term."
+  },
   "explanationPending": "Explaining “{term}”…",
   "@explanationPending": {
     "description": "Pending ExplanationCard label and semantics. Max 32 chars (excluding variable text).",
@@ -1350,7 +1378,7 @@
   "@readerGotIt": {
     "description": "Coach mark dismiss button. Max 18 chars."
   },
-  "readerNoTextLayer": "This PDF has no selectable text. Text highlights and Explain are off. Figures and pen marks still work.",
+  "readerNoTextLayer": "This PDF has no selectable text, so highlights are off. Type a term in the Explanation tab to have it explained.",
   "@readerNoTextLayer": {
     "description": "Banner for scanned PDFs. Max 120 chars."
   },

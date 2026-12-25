@@ -13,9 +13,11 @@ import 'package:paper/features/panel/panel_session.dart';
 import 'package:paper/features/panel/notes_tab.dart';
 import 'package:paper/features/panel/panel_slots.dart';
 import 'package:paper/features/panel/reader_side_panel.dart';
+import 'package:paper/features/panel/typed_term_field.dart';
 import 'package:paper/features/reader/reader_controller.dart';
 import 'package:paper/features/reader/reader_route.dart';
 import 'package:paper/features/reader/reader_screen.dart';
+import 'package:paper/features/reader/widgets/minimized_explanation.dart';
 import 'package:paper/ui/ui.dart';
 import 'package:paper/sync/sync_providers.dart';
 
@@ -323,6 +325,112 @@ void main() {
     await tester.pump();
     expect(shell, findsNothing);
     expect(c.read(explanationStackProvider('p1')).entries, hasLength(1));
+  });
+
+  Future<ReaderController> pumpFloating(WidgetTester tester) async {
+    final c = await pumpReader(tester, size: const Size(800, 1280));
+    final reader = ctrl(c)
+      ..selectHighlight(
+        'h1',
+        anchor: const ReaderAnchor(
+          pageNumber: 3,
+          rect: Rect.fromLTWH(0.1, 0.3, 0.2, 0.02),
+          local: Rect.fromLTWH(300, 400, 120, 16),
+        ),
+      );
+    await tester.pump();
+    reader.explainHighlight(highlight);
+    await settle(tester);
+    return reader;
+  }
+
+  final floating = find.byKey(FloatingExplanationPopover.shellKey);
+  final folded = find.byKey(MinimizedExplanation.rowKey);
+
+  testWidgets('the floating explanation folds away and opens again', (
+    tester,
+  ) async {
+    final reader = await pumpFloating(tester);
+    expect(tester.getSize(floating).height, lessThanOrEqualTo(1280 * 0.4));
+
+    await tester.tap(find.byTooltip('Show the page'));
+    await tester.pump();
+    expect(floating, findsNothing);
+    expect(folded, findsOneWidget);
+    expect(find.text('self-attention'), findsOneWidget);
+
+    // Taps, pans and zooms on the page keep it.
+    await tester.tapAt(const Offset(60, 700));
+    await tester.pump();
+    expect(folded, findsOneWidget);
+    reader.setOverlaysHidden(true);
+    await tester.pump();
+    expect(folded, findsOneWidget);
+    reader.setOverlaysHidden(false);
+    await tester.pump();
+    expect(folded, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Show the explanation'));
+    await tester.pump();
+    expect(floating, findsOneWidget);
+
+    // Open, a tap outside still closes it.
+    await tester.tapAt(const Offset(60, 1200));
+    await tester.pump();
+    expect(floating, findsNothing);
+    expect(folded, findsNothing);
+  });
+
+  testWidgets('a new explanation opens unfolded; close works when folded', (
+    tester,
+  ) async {
+    final reader = await pumpFloating(tester);
+    await tester.tap(find.byTooltip('Show the page'));
+    await tester.pump();
+    reader.selectHighlight(
+      'h1',
+      anchor: const ReaderAnchor(
+        pageNumber: 3,
+        rect: Rect.fromLTWH(0.1, 0.3, 0.2, 0.02),
+        local: Rect.fromLTWH(300, 400, 120, 16),
+      ),
+    );
+    reader.explainHighlight(highlight);
+    await settle(tester);
+    expect(floating, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Show the page'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    expect(folded, findsNothing);
+    expect(floating, findsNothing);
+  });
+
+  testWidgets('a scanned PDF offers a field to type a term', (tester) async {
+    final c = await pumpReader(tester);
+    ctrl(c).openPanel(ReaderPanelTab.explanation);
+    await settle(tester);
+    expect(find.byKey(TypedTermField.fieldKey), findsNothing);
+
+    ctrl(c).setTextLayerAvailable(false);
+    await settle(tester);
+    await tester.tap(find.byKey(TypedTermField.submitKey));
+    await settle(tester);
+    expect(ai.explained, isEmpty);
+
+    await tester.enterText(find.byKey(TypedTermField.fieldKey), '  softmax ');
+    await tester.tap(find.byKey(TypedTermField.submitKey));
+    await settle(tester);
+    expect(ai.explained.single.term, 'softmax');
+    expect(ai.explained.single.paperId, 'p1');
+    expect(ai.explained.single.highlightId, isNull);
+    expect(find.text('Plain words for softmax.'), findsOneWidget);
+    expect(find.text('  softmax '), findsNothing);
+    expect(
+      find.text('General explanation. No text from the paper was checked.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('glossary: card, chevron, date, rating and no-match copy', (

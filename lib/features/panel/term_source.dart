@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../../theme/paper_tokens.dart';
 import '../../theme/theme_x.dart';
 import '../../ui/ui.dart';
+import '../reader/pdf_geometry.dart' show kHighlightContextLength;
 
 const int kTermSourceMaxChars = 240;
 
@@ -73,42 +74,132 @@ String _capAroundTerm(
   return result;
 }
 
+/// The sentence around one occurrence of a term in the stored context.
+class SourceSentence {
+  const SourceSentence._(
+    this.text,
+    this.start,
+    this.termStart,
+    this.termEnd,
+    this.end,
+    this._cutStart,
+  );
+
+  final String text;
+  final int start;
+  final int termStart;
+  final int termEnd;
+  final int end;
+
+  /// The stored context began in the middle of this sentence.
+  final bool _cutStart;
+
+  static SourceSentence? locate(String before, String term, String after) {
+    final marked = _normalizeText('$before$_open$term$_close$after');
+    final termStart = marked.indexOf(_open);
+    final termEnd = marked.indexOf(_close) - 1;
+    final text = marked.replaceAll(_open, '').replaceAll(_close, '');
+    if (text.trim().isEmpty) return null;
+    var start = 0;
+    var cut = before.length >= kHighlightContextLength;
+    for (var i = termStart - 1; i >= 0; i--) {
+      if (_isSentenceEnd(text, i)) {
+        start = _skipSpaces(text, i + 1);
+        cut = false;
+        break;
+      }
+    }
+    if (cut) {
+      // Drop the half word at the cut.
+      final space = text.indexOf(' ');
+      if (space != -1 && space < termStart) start = space + 1;
+    }
+    return SourceSentence._(
+      text,
+      start,
+      termStart < start ? start : termStart,
+      termEnd,
+      _sentenceEnd(text, termEnd),
+      cut,
+    );
+  }
+
+  /// The following sentence, when it uses the same term.
+  SourceSentence? next() {
+    final from = _skipSpaces(text, end);
+    if (from >= text.length || termEnd <= termStart) return null;
+    final to = _sentenceEnd(text, from);
+    final match = RegExp(
+      '(?<![A-Za-z0-9])'
+      '${RegExp.escape(text.substring(termStart, termEnd))}'
+      '(?![A-Za-z0-9])',
+      caseSensitive: false,
+    ).firstMatch(text.substring(from, to));
+    if (match == null) return null;
+    return SourceSentence._(
+      text,
+      from,
+      from + match.start,
+      from + match.end,
+      to,
+      false,
+    );
+  }
+
+  String quote(int maxChars) {
+    final sentence = text.substring(start, end).trimRight();
+    return _capAroundTerm(
+      _cutStart ? '…$sentence' : sentence,
+      (termStart - start).clamp(0, sentence.length),
+      (termEnd - start).clamp(0, sentence.length),
+      maxChars,
+    );
+  }
+}
+
+int _skipSpaces(String text, int from) {
+  var i = from;
+  while (i < text.length && text[i] == ' ') {
+    i++;
+  }
+  return i;
+}
+
+int _sentenceEnd(String text, int from) {
+  for (var i = from; i < text.length; i++) {
+    if (_isSentenceEnd(text, i)) return i + 1;
+  }
+  return text.length;
+}
+
 String buildSourceSentence(
   Highlight highlight, {
   int maxChars = kTermSourceMaxChars,
-}) {
-  final marked = _normalizeText(
-    '${highlight.contextBefore ?? ''}$_open${highlight.selectedText}$_close'
-    '${highlight.contextAfter ?? ''}',
-  );
-  final termStart = marked.indexOf(_open);
-  final termEnd = marked.indexOf(_close) - 1;
-  final full = marked.replaceAll(_open, '').replaceAll(_close, '');
-  if (full.trim().isEmpty) return '';
+}) =>
+    SourceSentence.locate(
+      highlight.contextBefore ?? '',
+      highlight.selectedText,
+      highlight.contextAfter ?? '',
+    )?.quote(maxChars) ??
+    '';
 
-  var start = 0;
-  for (var i = termStart - 1; i >= 0; i--) {
-    if (_isSentenceEnd(full, i)) {
-      start = i + 1;
-      while (start < full.length && full[start] == ' ') {
-        start++;
-      }
-      break;
-    }
-  }
-  var end = full.length;
-  for (var i = termEnd; i < full.length; i++) {
-    if (_isSentenceEnd(full, i)) {
-      end = i + 1;
-      break;
-    }
-  }
-  final sentence = full.substring(start, end).trimRight();
-  return _capAroundTerm(
-    sentence,
-    (termStart - start).clamp(0, sentence.length),
-    (termEnd - start).clamp(0, sentence.length),
-    maxChars,
+/// A sentence from the paper, set off by a rule on its left.
+class SourceQuote extends StatelessWidget {
+  const SourceQuote(this.sentence, {super.key});
+
+  final String sentence;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.only(left: PaperSpacing.tw2),
+    decoration: const BoxDecoration(
+      border: Border(left: BorderSide(color: PaperWeb.gray700, width: 2)),
+    ),
+    child: Text(
+      sentence,
+      style: PaperTypography.explanationBody(context.paper)
+          .copyWith(fontStyle: FontStyle.italic, color: PaperWeb.gray300),
+    ),
   );
 }
 
@@ -124,7 +215,6 @@ class TermSource extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.paper;
     final l10n = AppLocalizations.of(context);
     final sentence = buildSourceSentence(highlight);
     final page = highlightPageNumber(highlight);
@@ -132,20 +222,7 @@ class TermSource extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         if (sentence.isNotEmpty) ...<Widget>[
-          Container(
-            padding: const EdgeInsets.only(left: PaperSpacing.tw2),
-            decoration: const BoxDecoration(
-              border: Border(
-                left: BorderSide(color: PaperWeb.gray700, width: 2),
-              ),
-            ),
-            child: Text(
-              sentence,
-              style: PaperTypography.explanationBody(
-                c,
-              ).copyWith(fontStyle: FontStyle.italic, color: PaperWeb.gray300),
-            ),
-          ),
+          SourceQuote(sentence),
           const SizedBox(height: PaperSpacing.tw2),
         ],
         PaperButton.quiet(

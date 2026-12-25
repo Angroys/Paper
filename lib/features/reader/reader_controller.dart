@@ -529,6 +529,9 @@ class ReaderController extends Notifier<ReaderState> {
     state = state.copyWith(explainAnchor: null);
   }
 
+  void setExplanationMinimized(bool minimized) =>
+      state = state.copyWith(explainMinimized: minimized);
+
   void updateExplainAnchor(ReaderAnchor? anchor) {
     if (state.explainAnchor == null || state.explainAnchor == anchor) return;
     state = state.copyWith(explainAnchor: anchor);
@@ -544,6 +547,7 @@ class ReaderController extends Notifier<ReaderState> {
       state = state.copyWith(
         panelTab: ReaderPanelTab.explanation,
         explainAnchor: anchor,
+        explainMinimized: false,
       );
     }
   }
