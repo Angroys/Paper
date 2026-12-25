@@ -359,6 +359,35 @@ class ExplanationStackController extends Notifier<ExplanationStackState> {
     }
   }
 
+  /// Shows [explanation] on any card filed under [glossaryTermId].
+  void replaceGlossaryExplanation(String glossaryTermId, String explanation) {
+    if (!ref.mounted) return;
+    final next = <ExplanationEntry>[];
+    for (final e in state.entries) {
+      final old = e.explanation;
+      if (old != null &&
+          old.glossaryTermId == glossaryTermId &&
+          old.explanation != explanation) {
+        next.add(
+          e.copyWith(
+            explanation: Explanation(
+              term: old.term,
+              explanation: explanation,
+              createdAt: old.createdAt,
+              paperId: old.paperId,
+              highlightId: old.highlightId,
+              glossaryTermId: old.glossaryTermId,
+              fromCache: old.fromCache,
+            ),
+          ),
+        );
+      } else {
+        next.add(e);
+      }
+    }
+    state = state.copyWith(entries: next);
+  }
+
   /// 1–5 stars on the card's glossary term.
   Future<void> rate(String id, int stars) async {
     final termId = _entry(id)?.explanation?.glossaryTermId;
@@ -426,6 +455,20 @@ class GlossaryController extends AsyncNotifier<AiResult<List<GlossaryTerm>>> {
     final result = await _ai.rateGlossaryTerm(term.id, stars);
     if (!ref.mounted) return result;
     if (result case AiSuccess(:final value)) _updateTerm(value);
+    return result;
+  }
+
+  /// Replaces [term]'s saved explanation with [text]. Returns the result so
+  /// the tile can react.
+  Future<AiResult<GlossaryTerm>> edit(GlossaryTerm term, String text) async {
+    final result = await _ai.updateGlossaryExplanation(term.id, text);
+    if (!ref.mounted) return result;
+    if (result case AiSuccess(:final value)) {
+      _updateTerm(value);
+      ref
+          .read(explanationStackProvider(paperId).notifier)
+          .replaceGlossaryExplanation(value.id, value.explanation);
+    }
     return result;
   }
 

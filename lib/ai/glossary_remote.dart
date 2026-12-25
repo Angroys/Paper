@@ -17,6 +17,9 @@ abstract interface class GlossaryRemote {
 
   /// Inserts a term; on a unique-key clash returns the existing row.
   Future<Map<String, Object?>> insertOrGet(Map<String, Object?> row);
+
+  /// Updates only the `explanation` column of the row with [id].
+  Future<Map<String, Object?>> updateExplanation(String id, String explanation);
 }
 
 class SupabaseGlossaryRemote implements GlossaryRemote {
@@ -60,6 +63,20 @@ class SupabaseGlossaryRemote implements GlossaryRemote {
           return existing.cast<String, Object?>();
         }
       });
+
+  @override
+  Future<Map<String, Object?>> updateExplanation(
+    String id,
+    String explanation,
+  ) => _guard(() async {
+    final res = await _client
+        .from('glossary_terms')
+        .update({'explanation': explanation})
+        .eq('id', id)
+        .select()
+        .single();
+    return res.cast<String, Object?>();
+  });
 
   static Future<T> _guard<T>(Future<T> Function() body) async {
     try {

@@ -15,12 +15,27 @@ import '../data/fakes.dart';
 
 class FakeGlossary implements GlossaryRemote {
   final rows = <Map<String, Object?>>[];
+  final List<(String, String)> updates = <(String, String)>[];
   bool offline = false;
 
   @override
   Future<List<Map<String, Object?>>> fetchForPaper(String paperId) async {
     if (offline) throw const OfflineException();
     return rows.where((r) => r['paper_id'] == paperId).toList();
+  }
+
+  @override
+  Future<Map<String, Object?>> updateExplanation(
+    String id,
+    String explanation,
+  ) async {
+    updates.add((id, explanation));
+    if (offline) throw const OfflineException();
+    final i = rows.indexWhere((r) => r['id'] == id);
+    if (i < 0) throw NotFoundException('glossary term $id');
+    final row = <String, Object?>{...rows[i], 'explanation': explanation};
+    rows[i] = row;
+    return row;
   }
 
   @override
@@ -244,6 +259,71 @@ void main() {
       await ai.glossary('p2'),
       const AiUnavailable<List<GlossaryTerm>>(AiUnavailableReason.offline),
     );
+  });
+
+  test('updateGlossaryExplanation updates the row and caches', () async {
+    glossary.rows.addAll(<Map<String, Object?>>[
+      termRow('g1', explanation: 'Old'),
+      termRow('g2', explanation: 'Other'),
+    ]);
+    final initial = await ai.glossary('p1') as AiSuccess<List<GlossaryTerm>>;
+    expect(initial.value.map((t) => t.id), <String>['g1', 'g2']);
+
+    final result = await ai.updateGlossaryExplanation(
+      'g1',
+      '  Corrected  ',
+    ) as AiSuccess<GlossaryTerm>;
+    expect(result.value.explanation, 'Corrected');
+    expect(glossary.updates.single, ('g1', 'Corrected'));
+    expect(glossary.rows.first['explanation'], 'Corrected');
+    expect(glossary.rows.first['term'], 'Softmax');
+    expect(requests, isEmpty);
+
+    final cached = await ai.cachedExplanation('Softmax');
+    expect(cached!.explanation, 'Corrected');
+    expect(cached.glossaryTermId, 'g1');
+
+    glossary.offline = true;
+    final offline = await ai.glossary('p1') as AiSuccess<List<GlossaryTerm>>;
+    expect(offline.value.map((t) => t.id), <String>['g1', 'g2']);
+    expect(offline.value.first.explanation, 'Corrected');
+  });
+
+  test(
+    'updateGlossaryExplanation rejects empty and long text locally',
+    () async {
+      final empty = await ai.updateGlossaryExplanation(
+        'g1',
+        '   ',
+      ) as AiFailure<GlossaryTerm>;
+      expect(empty.retryable, isFalse);
+      final long = await ai.updateGlossaryExplanation(
+        'g1',
+        'a' * 4001,
+      ) as AiFailure<GlossaryTerm>;
+      expect(long.retryable, isFalse);
+      expect(glossary.updates, isEmpty);
+      expect(requests, isEmpty);
+    },
+  );
+
+  test('updateGlossaryExplanation is unavailable offline', () async {
+    net.online = false;
+    expect(
+      await ai.updateGlossaryExplanation('g1', 'New'),
+      const AiUnavailable<GlossaryTerm>(AiUnavailableReason.offline),
+    );
+    expect(glossary.updates, isEmpty);
+    expect(requests, isEmpty);
+
+    net.online = true;
+    glossary.offline = true;
+    expect(
+      await ai.updateGlossaryExplanation('g1', 'New'),
+      const AiUnavailable<GlossaryTerm>(AiUnavailableReason.offline),
+    );
+    expect(glossary.updates, <(String, String)>[('g1', 'New')]);
+    expect(requests, isEmpty);
   });
 
   test('normalizeTerm matches RPR for common input', () {

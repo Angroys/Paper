@@ -13,6 +13,7 @@ import '../../theme/paper_tokens.dart';
 import '../../theme/theme_x.dart';
 import '../../ui/ui.dart';
 import 'ai_states.dart';
+import 'explanation_text.dart';
 import 'panel_session.dart';
 import 'reader_side_panel.dart';
 
@@ -279,15 +280,11 @@ class _CompleteBody extends ConsumerWidget {
     final explanation = entry.explanation;
     final reexplaining = entry.status == ExplanationStatus.reexplaining;
     final text = explanation?.explanation ?? '';
-    final paragraphs = text.split(RegExp(r'\n\s*\n'));
-    final analogy = paragraphs.first.trim();
-    final formal = paragraphs.skip(1).join('\n\n').trim();
     final bodyStyle = PaperTypography.explanationBody(c).copyWith(
       // Re-explaining dims the previous text by colour, not an Opacity
       // layer (motion.md §1.7).
       color: PaperWeb.gray300.withValues(alpha: reexplaining ? 0.6 : 1),
     );
-    final eyebrow = PaperTypography.eyebrow(c);
     final hasTerm = explanation?.glossaryTermId != null;
     final canUseAi = online && hasTerm;
     final page = entry.pageNumber;
@@ -310,17 +307,7 @@ class _CompleteBody extends ConsumerWidget {
           Text(l10n.explanationReexplaining, style: _xs),
           const SizedBox(height: PaperSpacing.tw2),
         ],
-        if (formal.isNotEmpty) ...<Widget>[
-          Text(l10n.explanationAnalogyHeading.toUpperCase(), style: eyebrow),
-          const SizedBox(height: PaperSpacing.tw1),
-        ],
-        Text(analogy, style: bodyStyle),
-        if (formal.isNotEmpty) ...<Widget>[
-          const SizedBox(height: PaperSpacing.tw3),
-          Text(l10n.explanationFormalHeading.toUpperCase(), style: eyebrow),
-          const SizedBox(height: PaperSpacing.tw1),
-          Text(formal, style: bodyStyle),
-        ],
+        ExplanationText(text: text, style: bodyStyle),
         if (entry.reexplainFailed) ...<Widget>[
           const SizedBox(height: PaperSpacing.tw2),
           Text(

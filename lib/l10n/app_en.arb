@@ -455,6 +455,14 @@
   "@explanationFormalHeading": {
     "description": "ExplanationCard section heading: formal definition. Max 24 chars."
   },
+  "explanationShowMore": "Show more",
+  "@explanationShowMore": {
+    "description": "Button that reveals the full explanation. Max 12 chars."
+  },
+  "explanationShowLess": "Show less",
+  "@explanationShowLess": {
+    "description": "Button that collapses the full explanation. Max 12 chars."
+  },
   "figureSaveHighlight": "Save highlight",
   "@figureSaveHighlight": {
     "description": "FigureSelectionBox primary button. Max 18 chars."
@@ -494,6 +502,41 @@
   "glossaryExplainAgain": "Explain again",
   "@glossaryExplainAgain": {
     "description": "GlossaryTermTile action, routes to Explanation tab. Max 18 chars."
+  },
+  "glossaryGoToSource": "Go to source, page {page}",
+  "@glossaryGoToSource": {
+    "description": "GlossaryTermTile source button with the highlight's 1-based page. Max 28 chars (excluding variable text).",
+    "placeholders": {
+      "page": {
+        "type": "int",
+        "example": "3",
+        "description": "1-based page"
+      }
+    }
+  },
+  "glossaryGoToSourceNoPage": "Go to source",
+  "@glossaryGoToSourceNoPage": {
+    "description": "GlossaryTermTile source button when the highlight has no page. Max 18 chars."
+  },
+  "glossaryCopy": "Copy glossary",
+  "@glossaryCopy": {
+    "description": "Glossary tab action that copies the glossary as Markdown. Max 18 chars."
+  },
+  "glossaryCopied": "Glossary copied",
+  "@glossaryCopied": {
+    "description": "Toast after copying the glossary. Max 24 chars."
+  },
+  "glossaryCorrect": "Correct this",
+  "@glossaryCorrect": {
+    "description": "GlossaryTermTile action: opens the inline definition editor. Max 18 chars."
+  },
+  "glossaryDefinitionLabel": "Definition",
+  "@glossaryDefinitionLabel": {
+    "description": "Inline definition editor field label. Max 18 chars."
+  },
+  "glossaryCorrectFailed": "Couldn’t save your correction. Try again.",
+  "@glossaryCorrectFailed": {
+    "description": "Inline definition editor error on save failure; the typed text stays. Max 60 chars."
   },
   "highlightColorYellow": "Yellow",
   "@highlightColorYellow": {
