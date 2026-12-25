@@ -36,6 +36,12 @@ class UnavailableAiService implements AiService {
   ) async => AiUnavailable<GlossaryTerm>(reason);
 
   @override
+  Future<AiResult<GlossaryTerm>> updateGlossaryExplanation(
+    String glossaryTermId,
+    String explanation,
+  ) async => AiUnavailable<GlossaryTerm>(reason);
+
+  @override
   Future<AiResult<VisualAid>> visual(ExplanationRequest request) async =>
       AiUnavailable<VisualAid>(reason);
 

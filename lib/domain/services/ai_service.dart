@@ -26,6 +26,12 @@ abstract interface class AiService {
     int? rating,
   );
 
+  /// Replace a glossary term's saved explanation with [explanation].
+  Future<AiResult<GlossaryTerm>> updateGlossaryExplanation(
+    String glossaryTermId,
+    String explanation,
+  );
+
   /// Visual aid (image / Manim video) for a term. Online only.
   Future<AiResult<VisualAid>> visual(ExplanationRequest request);
 

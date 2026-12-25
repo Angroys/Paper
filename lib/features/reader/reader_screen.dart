@@ -26,6 +26,7 @@ import 'reader_controller.dart';
 import 'reader_shortcuts.dart';
 import 'reader_viewport.dart';
 import 'widgets/citation_popover.dart';
+import 'widgets/minimized_explanation.dart';
 import 'widgets/popover.dart';
 import 'widgets/reader_chrome.dart';
 import 'widgets/reader_states.dart';
@@ -443,10 +444,44 @@ class _PopoverLayer extends ConsumerWidget {
     final citation = ref.watch(provider.select((s) => s.citation));
     final explain = ref.watch(provider.select((s) => s.explainAnchor));
     final panelOpen = ref.watch(provider.select((s) => s.panelOpen));
-    if (hidden) return const SizedBox.shrink();
+    final minimized = ref.watch(provider.select((s) => s.explainMinimized));
+    // The folded row stays put while the page moves under it.
+    final folded = explain != null && minimized && !panelOpen;
+    if (hidden && !folded) return const SizedBox.shrink();
 
     Widget? popover;
     final selAnchor = selection?.anchor?.local;
+    if (folded && selection == null && pickedId == null && citation == null) {
+      // Below 640 the tool dock, and above it the return pill, sit at the
+      // bottom of the pane; the row goes above them.
+      final narrow = !WebBreakpoint.of(context).isSmUp;
+      final returning = ref.watch(provider.select((s) => s.returnPage != null));
+      return Positioned(
+        left: 0,
+        right: 0,
+        bottom:
+            PaperSpacing.tw6 +
+            MediaQuery.viewPaddingOf(context).bottom +
+            (narrow ? 36 + PaperSpacing.tw2 : 0) +
+            (returning ? 38 + PaperSpacing.tw2 : 0),
+        child: Center(
+          child: MinimizedExplanation(
+            term:
+                ref
+                    .watch(explanationStackProvider(paperId))
+                    .entries
+                    .firstOrNull
+                    ?.term ??
+                '',
+            width: math.min(320.0, MediaQuery.sizeOf(context).width - 16),
+            onExpand: () =>
+                ref.read(provider.notifier).setExplanationMinimized(false),
+            onClose: ref.read(provider.notifier).dismissExplanation,
+          ),
+        ),
+      );
+    }
+    if (hidden) return const SizedBox.shrink();
     if (selection != null && selAnchor != null) {
       popover = AnchoredPopover(
         key: ValueKey<Object>(('selection', selection.text, selAnchor)),
@@ -498,7 +533,7 @@ class _PopoverLayer extends ConsumerWidget {
 
 /// `FloatingExplanationPopover` (components.md §10.3, reader.md §6): a
 /// `min(320, window − 16)` gray-950 shell (1px gray-800, radius 8,
-/// shadow-xl, ≤ 70% of the window tall, scrolls inside) holding the newest
+/// shadow-xl, ≤ 40% of the window tall, scrolls inside) holding the newest
 /// `ExplanationCard`. Shown while the side panel is not visible; the card
 /// stays in the Explanation tab.
 class FloatingExplanationPopover extends ConsumerWidget {
@@ -549,13 +584,15 @@ class FloatingExplanationPopover extends ConsumerWidget {
         online: online,
         panel: panel,
         onDismiss: ctrl.dismissExplanation,
+        onMinimize: () => ctrl.setExplanationMinimized(true),
       );
     }
     return Container(
       key: shellKey,
       width: width,
       constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.7,
+        // Leaves most of the page, and its figures, in view.
+        maxHeight: math.max(200, MediaQuery.sizeOf(context).height * 0.4),
       ),
       decoration: BoxDecoration(
         color: PaperWeb.gray950,

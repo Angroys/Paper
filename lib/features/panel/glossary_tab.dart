@@ -1,19 +1,27 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/core_providers.dart';
 import '../../core/immersive.dart';
+import '../../data/data_providers.dart';
 import '../../domain/domain.dart';
 import '../../l10n/app_localizations.dart';
 import '../../theme/paper_tokens.dart';
 import '../../theme/theme_x.dart';
 import '../../ui/ui.dart';
+import '../reader/reader_controller.dart';
 import 'ai_states.dart';
+import 'definition_editor.dart';
+import 'definition_source.dart';
+import 'explanation_text.dart';
+import 'glossary_export.dart';
 import 'panel_session.dart';
 import 'reader_side_panel.dart';
+import 'term_source.dart';
 
 const TextStyle _xs = TextStyle(
   fontFamily: PaperTypography.sans,
@@ -44,6 +52,32 @@ class _GlossaryTabState extends ConsumerState<GlossaryTab> {
   void dispose() {
     _filter.dispose();
     super.dispose();
+  }
+
+  Future<void> _copyGlossary() async {
+    final l10n = AppLocalizations.of(context);
+    final paperId = widget.panel.paperId;
+    final result = ref.read(glossaryProvider(paperId)).value;
+    final terms = result is AiSuccess<List<GlossaryTerm>>
+        ? result.value
+        : const <GlossaryTerm>[];
+    if (terms.isEmpty) return;
+    final highlights =
+        ref.read(readerHighlightsProvider(paperId)).value ??
+        const <Highlight>[];
+    final paper = await ref.read(paperRepositoryProvider).getPaper(paperId);
+    final markdown = buildGlossaryMarkdown(
+      paperTitle: paper?.title ?? '',
+      terms: terms,
+      highlights: <String, Highlight>{for (final h in highlights) h.id: h},
+    );
+    await Clipboard.setData(ClipboardData(text: markdown));
+    if (!mounted) return;
+    showPaperToast(
+      context,
+      message: l10n.glossaryCopied,
+      dismissTooltip: l10n.commonDismiss,
+    );
   }
 
   @override
@@ -130,7 +164,19 @@ class _GlossaryTabState extends ConsumerState<GlossaryTab> {
               padding: padding,
               itemCount: terms.isEmpty ? 2 : terms.length + 1,
               itemBuilder: (context, i) {
-                if (i == 0) return search();
+                if (i == 0) {
+                  return Row(
+                    children: <Widget>[
+                      Expanded(child: search()),
+                      const SizedBox(width: PaperSpacing.tw2),
+                      PaperButton.quiet(
+                        key: const ValueKey<String>('glossary-copy'),
+                        label: l10n.glossaryCopy,
+                        onPressed: () => unawaited(_copyGlossary()),
+                      ),
+                    ],
+                  );
+                }
                 if (terms.isEmpty) {
                   return Padding(
                     padding: const EdgeInsets.only(top: PaperSpacing.tw6),
@@ -200,10 +246,14 @@ class GlossaryTermTile extends ConsumerStatefulWidget {
 
 class _GlossaryTermTileState extends ConsumerState<GlossaryTermTile> {
   bool _expanded = false;
+  bool _editing = false;
   bool _busy = false;
   bool _failed = false;
 
-  void _toggle() => setState(() => _expanded = !_expanded);
+  void _toggle() => setState(() {
+    _expanded = !_expanded;
+    if (!_expanded) _editing = false;
+  });
 
   Future<void> _reexplain() async {
     setState(() {
@@ -228,6 +278,12 @@ class _GlossaryTermTileState extends ConsumerState<GlossaryTermTile> {
     final hasExplanation = term.explanation.trim().isNotEmpty;
     final locale = Localizations.localeOf(context).toLanguageTag();
     final date = DateFormat.yMMMd(locale).format(term.createdAt.toLocal());
+    final highlights =
+        ref.watch(readerHighlightsProvider(widget.panel.paperId)).value ??
+        const <Highlight>[];
+    final highlight = term.highlightId == null
+        ? null
+        : highlights.where((h) => h.id == term.highlightId).firstOrNull;
 
     final headerRow = PaperPressable(
       onPressed: _toggle,
@@ -307,59 +363,110 @@ class _GlossaryTermTileState extends ConsumerState<GlossaryTermTile> {
           ],
           if (_expanded) ...<Widget>[
             const SizedBox(height: PaperSpacing.tw2),
-            if (hasExplanation)
-              Text(term.explanation, style: PaperTypography.explanationBody(c))
-            else
-              Text(
-                widget.online
-                    ? l10n.glossaryNoCachedExplanation
-                    : l10n.glossaryOfflineUncached,
-                style: PaperTypography.input(c).copyWith(
-                  fontStyle: FontStyle.italic,
-                  color: PaperWeb.gray400,
-                ),
-              ),
-            const SizedBox(height: PaperSpacing.tw3),
-            PaperRating(
-              value: term.rating,
-              label: l10n.explanationRateLabel,
-              valueText: term.rating == null
-                  ? l10n.ratingNotRated
-                  : l10n.ratingValue(term.rating!),
-              semanticValue: term.rating == null
-                  ? l10n.ratingNotRated
-                  : l10n.explanationRated(term.rating!),
-              tooltip: widget.online ? null : l10n.aiNeedsConnection,
-              onRate: widget.online
-                  ? (stars) => unawaited(
-                      ref
-                          .read(glossaryProvider(widget.panel.paperId).notifier)
-                          .rate(term, stars),
-                    )
-                  : null,
-            ),
-            const SizedBox(height: PaperSpacing.tw3),
-            if (widget.online)
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: PaperButton.secondary(
-                  key: const ValueKey<String>('glossary-explain-again'),
-                  label: _busy
-                      ? l10n.explanationReexplaining
-                      : l10n.glossaryExplainAgain,
-                  size: PaperButtonSize.xs,
-                  focusGap: PaperWeb.gray900,
-                  onPressed: _busy ? null : () => unawaited(_reexplain()),
-                ),
+            if (_editing)
+              DefinitionEditor(
+                term: term,
+                paperId: widget.panel.paperId,
+                onSaved: () => setState(() {
+                  _editing = false;
+                  _failed = false;
+                }),
+                onCancel: () => setState(() {
+                  _editing = false;
+                  _failed = false;
+                }),
               )
-            else
-              Text(l10n.aiNeedsConnection, style: _xs),
-            if (_failed) ...<Widget>[
-              const SizedBox(height: PaperSpacing.tw1_5),
-              Text(
-                l10n.aiReexplainFailed,
-                style: _xs.copyWith(color: PaperWeb.red400),
+            else ...<Widget>[
+              if (hasExplanation)
+                ExplanationText(
+                  text: term.explanation,
+                  style: PaperTypography.explanationBody(c),
+                )
+              else
+                Text(
+                  widget.online
+                      ? l10n.glossaryNoCachedExplanation
+                      : l10n.glossaryOfflineUncached,
+                  style: PaperTypography.input(c).copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: PaperWeb.gray400,
+                  ),
+                ),
+              if (highlight != null) ...<Widget>[
+                const SizedBox(height: PaperSpacing.tw3),
+                if (hasExplanation) ...<Widget>[
+                  DefinitionSourceNote(
+                    term: highlight.selectedText,
+                    contextBefore: highlight.contextBefore ?? '',
+                    contextAfter: highlight.contextAfter ?? '',
+                    alreadyShown: buildSourceSentence(highlight),
+                  ),
+                  const SizedBox(height: PaperSpacing.tw2),
+                ],
+                TermSource(
+                  highlight: highlight,
+                  onJumpToHighlight: () =>
+                      widget.panel.onJumpToHighlight(highlight),
+                ),
+              ],
+              const SizedBox(height: PaperSpacing.tw3),
+              PaperRating(
+                value: term.rating,
+                label: l10n.explanationRateLabel,
+                valueText: term.rating == null
+                    ? l10n.ratingNotRated
+                    : l10n.ratingValue(term.rating!),
+                semanticValue: term.rating == null
+                    ? l10n.ratingNotRated
+                    : l10n.explanationRated(term.rating!),
+                tooltip: widget.online ? null : l10n.aiNeedsConnection,
+                onRate: widget.online
+                    ? (stars) => unawaited(
+                        ref
+                            .read(
+                              glossaryProvider(widget.panel.paperId).notifier,
+                            )
+                            .rate(term, stars),
+                      )
+                    : null,
               ),
+              const SizedBox(height: PaperSpacing.tw3),
+              if (widget.online)
+                Wrap(
+                  spacing: PaperSpacing.tw1,
+                  runSpacing: PaperSpacing.tw1,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: <Widget>[
+                    PaperButton.secondary(
+                      key: const ValueKey<String>('glossary-explain-again'),
+                      label: _busy
+                          ? l10n.explanationReexplaining
+                          : l10n.glossaryExplainAgain,
+                      size: PaperButtonSize.xs,
+                      focusGap: PaperWeb.gray900,
+                      onPressed: _busy ? null : () => unawaited(_reexplain()),
+                    ),
+                    PaperButton.quiet(
+                      key: const ValueKey<String>('glossary-correct'),
+                      label: l10n.glossaryCorrect,
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() {
+                              _editing = true;
+                              _failed = false;
+                            }),
+                    ),
+                  ],
+                )
+              else
+                Text(l10n.aiNeedsConnection, style: _xs),
+              if (_failed) ...<Widget>[
+                const SizedBox(height: PaperSpacing.tw1_5),
+                Text(
+                  l10n.aiReexplainFailed,
+                  style: _xs.copyWith(color: PaperWeb.red400),
+                ),
+              ],
             ],
           ],
         ],

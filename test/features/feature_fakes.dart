@@ -92,6 +92,9 @@ class FakeAiService implements AiService {
   Explanation? cached;
   final List<ExplanationRequest> explained = <ExplanationRequest>[];
   final List<(String, int?)> ratings = <(String, int?)>[];
+  FutureOr<AiResult<GlossaryTerm>> Function(String id, String explanation)?
+  onUpdateGlossaryExplanation;
+  final List<(String, String)> edits = <(String, String)>[];
 
   @override
   AiAvailability get availability => AiAvailability.available;
@@ -136,6 +139,39 @@ class FakeAiService implements AiService {
     int? rating,
   ) async {
     ratings.add((glossaryTermId, rating));
+    return const AiFailure<GlossaryTerm>('not stored');
+  }
+
+  @override
+  Future<AiResult<GlossaryTerm>> updateGlossaryExplanation(
+    String glossaryTermId,
+    String explanation,
+  ) async {
+    edits.add((glossaryTermId, explanation));
+    final f = onUpdateGlossaryExplanation;
+    if (f != null) return f(glossaryTermId, explanation);
+    final current = glossaryResult;
+    if (current is AiSuccess<List<GlossaryTerm>>) {
+      final term = current.value
+          .where((t) => t.id == glossaryTermId)
+          .firstOrNull;
+      if (term != null) {
+        return AiSuccess<GlossaryTerm>(
+          GlossaryTerm(
+            id: term.id,
+            userId: term.userId,
+            paperId: term.paperId,
+            highlightId: term.highlightId,
+            term: term.term,
+            normalizedTerm: term.normalizedTerm,
+            explanation: explanation.trim(),
+            tags: term.tags,
+            rating: term.rating,
+            createdAt: term.createdAt,
+          ),
+        );
+      }
+    }
     return const AiFailure<GlossaryTerm>('not stored');
   }
 

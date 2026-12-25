@@ -23,6 +23,7 @@ import 'widgets/figure_popover.dart';
 import 'widgets/highlight_layer.dart';
 import 'widgets/input_capture.dart';
 import 'widgets/page_overlay.dart';
+import 'text_layer_probe.dart';
 
 /// What the reader screen hands the viewport.
 @immutable
@@ -127,8 +128,7 @@ class PdfReaderViewport extends ConsumerStatefulWidget {
 
 class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
   final PdfViewerController _pdf = PdfViewerController();
-  late final PdfTextSearcher _searcher = PdfTextSearcher(_pdf)
-    ..addListener(_onSearchChanged);
+  PdfTextSearcher? _searcher;
   final LiveStroke _stroke = LiveStroke();
   final PalmRejection _palm = PalmRejection();
   final Map<int, ReaderPageText> _texts = <int, ReaderPageText>{};
@@ -161,6 +161,8 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
   ReaderState get _state =>
       ref.read(readerControllerProvider(widget.args.paperId));
 
+  bool get _viewerReady => _ready && _pdf.isReady;
+
   @override
   void initState() {
     super.initState();
@@ -175,7 +177,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     _settleTimer?.cancel();
     _pickerAutoHide?.cancel();
     _searcher
-      ..removeListener(_onSearchChanged)
+      ?..removeListener(_onSearchChanged)
       ..dispose();
     _stroke.dispose();
     super.dispose();
@@ -195,6 +197,16 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     _ready = true;
     _defer(() {
       _ctrl.documentLoaded(pageCount: document.pages.length);
+      if (_viewerReady && _searcher == null) {
+        final searcher = _ensureSearcher();
+        final search = _state.search;
+        if (search.open && search.query.isNotEmpty) {
+          searcher.startTextSearch(
+            search.query,
+            caseInsensitive: !search.matchCase,
+          );
+        }
+      }
       final s = _state;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_applyZoom(s.zoom, s.fit, animate: false));
@@ -204,15 +216,15 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
   }
 
   Future<void> _detectTextLayer(int pageCount) async {
-    final probe = math.min(3, pageCount);
-    for (var p = 1; p <= probe; p++) {
+    for (final p in textLayerProbePages(pageCount)) {
       final t = await _pageText(p);
+      if (!mounted) return;
       if (t != null && !t.isEmpty) {
         _ctrl.setTextLayerAvailable(true);
         return;
       }
     }
-    if (mounted) _ctrl.setTextLayerAvailable(false);
+    _ctrl.setTextLayerAvailable(false);
   }
 
   void _onPageChanged(int? page) {
@@ -226,12 +238,14 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     });
     // Prefetch text for hit-testing citations / strokes on nearby pages.
     for (final p in <int>[page, page + 1, page - 1]) {
-      if (p >= 1 && _ready && p <= _pdf.pageCount) unawaited(_pageText(p));
+      if (_viewerReady && p >= 1 && p <= _pdf.pageCount) {
+        unawaited(_pageText(p));
+      }
     }
   }
 
   void _onMatrixChanged() {
-    if (!_ready) return;
+    if (!_viewerReady) return;
     final m = _pdf.value;
     final last = _lastMatrix;
     _lastMatrix = m.clone();
@@ -249,7 +263,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
 
   /// The page stopped moving: re-anchor popovers, commit wheel zoom.
   void _onSettled() {
-    if (!mounted || !_ready) return;
+    if (!mounted || !_viewerReady) return;
     final s = _state;
     final zoom = _pdf.currentZoom;
     final applied = _lastAppliedZoom;
@@ -268,6 +282,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
 
   void _onInteractionEnd(ScaleEndDetails d) {
     _ctrl.setGestureInProgress(false);
+    if (!_viewerReady) return;
     final zoom = _pdf.currentZoom;
     if ((zoom - (_lastAppliedZoom ?? _state.zoom)).abs() > 0.01) {
       _lastAppliedZoom = zoom;
@@ -280,8 +295,10 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
   // -------------------------------------------------------------------
 
   Rect? _pageLayout(int pageNumber) {
-    if (!_ready || pageNumber < 1 || pageNumber > _pdf.pageCount) return null;
-    return _pdf.layout.pageLayouts[pageNumber - 1];
+    if (!_viewerReady || pageNumber < 1) return null;
+    final layouts = _pdf.layout.pageLayouts;
+    if (pageNumber > layouts.length) return null;
+    return layouts[pageNumber - 1];
   }
 
   /// Page-normalised rect -> viewer-local rect.
@@ -302,7 +319,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
 
   /// Viewer-local point -> (page, page-normalised point), or null off-page.
   ({int page, Offset point})? _localToNorm(Offset local, {int? page}) {
-    if (!_ready) return null;
+    if (!_viewerReady) return null;
     final doc = _pdf.localToDocument(local);
     final layouts = _pdf.layout.pageLayouts;
     var index = -1;
@@ -370,6 +387,9 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
 
   Future<ReaderPageText?> _loadText(int pageNumber) async {
     try {
+      if (!_viewerReady || pageNumber < 1 || pageNumber > _pdf.pages.length) {
+        return null;
+      }
       final page = _pdf.pages[pageNumber - 1];
       final text = await page.loadStructuredText();
       final t = _toReaderText(page, text);
@@ -401,7 +421,9 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
   }
 
   Future<List<ReferenceEntry>> _loadReferences() async {
+    if (!_viewerReady) return const <ReferenceEntry>[];
     final count = _pdf.pageCount;
+    if (count < 1) return const <ReferenceEntry>[];
     final pages = <({int pageNumber, String text})>[];
     // References live at the end; read up to 20 trailing pages.
     for (var p = math.max(1, count - 19); p <= count; p++) {
@@ -421,11 +443,12 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
       return;
     }
     final ranges = await selection.getSelectedTextRanges();
-    if (!mounted || ranges.isEmpty) return;
+    if (!mounted || !_viewerReady || ranges.isEmpty) return;
     // RPR highlights are single-page: keep the page with the most text.
     final range = ranges.reduce(
       (a, b) => (b.end - b.start) > (a.end - a.start) ? b : a,
     );
+    if (range.pageNumber < 1 || range.pageNumber > _pdf.pages.length) return;
     final page = _pdf.pages[range.pageNumber - 1];
     final text = _texts[range.pageNumber] ??= _toReaderText(
       page,
@@ -557,7 +580,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     _lastDownLocal = e.localPosition;
     final s = _state;
     if (isStylus(e.kind)) _palm.stylusDown(e.pointer);
-    if (!_ready) return InputRoute.viewer;
+    if (!_viewerReady) return InputRoute.viewer;
     final route = routePointer(
       tool: s.tool,
       kind: e.kind,
@@ -605,10 +628,14 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     if (points.isEmpty) return;
     final start = _localToNorm(points.first);
     if (start == null) return;
-    final pl = _pageLayout(start.page)!;
-    final norm = <Offset>[
-      for (final p in points) _localToNorm(p, page: start.page)!.point,
-    ];
+    final pl = _pageLayout(start.page);
+    if (pl == null) return;
+    final norm = <Offset>[];
+    for (final p in points) {
+      final hit = _localToNorm(p, page: start.page);
+      if (hit == null) return;
+      norm.add(hit.point);
+    }
     switch (route) {
       case InputRoute.ink:
         unawaited(_snapInk(start.page, norm, kInkStrokeWidth / 2 / pl.height));
@@ -670,6 +697,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
       _pendingFigure = null;
       _pendingFigureLocal = null;
     });
+    if (!_viewerReady || f.page < 1 || f.page > _pdf.pages.length) return;
     final png = await renderFigurePng(_pdf.pages[f.page - 1], f.bbox);
     if (png == null) return;
     await _ctrl.createFigureHighlight(
@@ -691,8 +719,10 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     ReaderFitMode fit, {
     bool animate = true,
   }) async {
-    if (!_ready) return;
-    final page = _state.currentPage.clamp(1, _pdf.pageCount);
+    if (!_viewerReady) return;
+    final pageCount = _pdf.pageCount;
+    if (pageCount < 1) return;
+    final page = _state.currentPage.clamp(1, pageCount);
     final duration = animate ? _motion(PaperMotion.base) : Duration.zero;
     switch (fit) {
       case ReaderFitMode.width:
@@ -708,15 +738,18 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
       case ReaderFitMode.none:
         await _pdf.setZoom(_pdf.centerPosition, zoom, duration: duration);
     }
-    if (!mounted) return;
+    if (!mounted || !_viewerReady) return;
     _lastAppliedZoom = _pdf.currentZoom;
     _ctrl.zoomCommitted(_pdf.currentZoom, fit: fit);
   }
 
   Future<void> _applyNav(ReaderNavRequest nav) async {
-    if (!_ready) return;
-    final page = nav.pageNumber.clamp(1, _pdf.pageCount);
-    final target = _pageLayout(page)!;
+    if (!_viewerReady) return;
+    final pageCount = _pdf.pageCount;
+    if (pageCount < 1) return;
+    final page = nav.pageNumber.clamp(1, pageCount);
+    final target = _pageLayout(page);
+    if (target == null) return;
     final visible = _pdf.visibleRect;
     // Programmatic scroll: animate within one viewport, jump beyond (#32).
     final near =
@@ -725,6 +758,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     final duration = near ? _motion(PaperMotion.slow) : Duration.zero;
     final rect = nav.rect;
     if (rect != null) {
+      if (page < 1 || page > _pdf.pages.length) return;
       final p = _pdf.pages[page - 1];
       final pdfRect = Rect.fromLTRB(
         rect.left * p.width,
@@ -747,26 +781,33 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     }
   }
 
+  PdfTextSearcher _ensureSearcher() =>
+      _searcher ??= PdfTextSearcher(_pdf)..addListener(_onSearchChanged);
+
   void _applySearch(ReaderSearchState prev, ReaderSearchState next) {
+    if (!_viewerReady) return;
+    final searcher = _ensureSearcher();
     if (!next.open || next.query.isEmpty) {
       if (prev.open && (!next.open || next.query.isEmpty)) {
-        _searcher.resetTextSearch();
+        searcher.resetTextSearch();
       }
       return;
     }
     if (next.query != prev.query || next.matchCase != prev.matchCase) {
-      _searcher.startTextSearch(next.query, caseInsensitive: !next.matchCase);
+      searcher.startTextSearch(next.query, caseInsensitive: !next.matchCase);
     } else if (next.serial != prev.serial) {
       unawaited(
-        next.forward ? _searcher.goToNextMatch() : _searcher.goToPrevMatch(),
+        next.forward ? searcher.goToNextMatch() : searcher.goToPrevMatch(),
       );
     }
   }
 
   void _onSearchChanged() {
     if (!mounted) return;
-    final total = _searcher.matches.length;
-    final index = _searcher.currentIndex;
+    final searcher = _searcher;
+    if (searcher == null) return;
+    final total = searcher.matches.length;
+    final index = searcher.currentIndex;
     _ctrl.reportSearchResults(
       total: total,
       current: index == null ? 0 : index + 1,
@@ -857,7 +898,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
       }
       if (next.search != prev.search) _applySearch(prev.search, next.search);
       if (prev.selection != null && next.selection == null) {
-        final delegate = _ready ? _pdf.textSelectionDelegate : null;
+        final delegate = _viewerReady ? _pdf.textSelectionDelegate : null;
         if (delegate != null && delegate.hasSelectedText) {
           unawaited(delegate.clearTextSelection());
         }
@@ -887,7 +928,7 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
     final l10n = AppLocalizations.of(context);
     final textSelectionOn =
         s.tool == ReaderTool.select && s.hasText && !_stroke.isActive;
-    final zoom = _ready ? _pdf.currentZoom : 1.0;
+    final zoom = _viewerReady ? _pdf.currentZoom : 1.0;
 
     final viewer = PdfViewer.file(
       widget.args.filePath,
@@ -961,7 +1002,9 @@ class _PdfReaderViewportState extends ConsumerState<PdfReaderViewport> {
           ),
         ),
         pagePaintCallbacks: <PdfViewerPagePaintCallback>[
-          _searcher.pageTextMatchPaintCallback,
+          (canvas, pageRect, page) {
+            _searcher?.pageTextMatchPaintCallback(canvas, pageRect, page);
+          },
         ],
         matchTextColor: PaperReaderMark.term.wash.withValues(alpha: 0.35),
         activeMatchTextColor: PaperReaderMark.term.active,

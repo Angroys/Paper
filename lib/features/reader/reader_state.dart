@@ -380,6 +380,7 @@ class ReaderState {
     this.selectedHighlightAnchor,
     this.citation,
     this.explainAnchor,
+    this.explainMinimized = false,
     this.panelOpen = false,
     this.panelTab = ReaderPanelTab.notes,
     this.search = const ReaderSearchState(),
@@ -421,6 +422,10 @@ class ReaderState {
   /// Where the floating explanation popover anchors (the explained word),
   /// shown while the side panel is not visible (reader.md §6); null = none.
   final ReaderAnchor? explainAnchor;
+
+  /// The floating explanation is folded to one row. It then stays open while
+  /// the reader taps, pans and zooms.
+  final bool explainMinimized;
   final bool panelOpen;
   final ReaderPanelTab panelTab;
   final ReaderSearchState search;
@@ -451,7 +456,7 @@ class ReaderState {
       selection != null ||
       selectedHighlightId != null ||
       citation != null ||
-      explainAnchor != null;
+      (explainAnchor != null && !explainMinimized);
 
   ReaderState copyWith({
     Object? paper = _unset,
@@ -468,6 +473,7 @@ class ReaderState {
     Object? selectedHighlightAnchor = _unset,
     Object? citation = _unset,
     Object? explainAnchor = _unset,
+    bool? explainMinimized,
     bool? panelOpen,
     ReaderPanelTab? panelTab,
     ReaderSearchState? search,
@@ -505,6 +511,7 @@ class ReaderState {
     explainAnchor: identical(explainAnchor, _unset)
         ? this.explainAnchor
         : explainAnchor as ReaderAnchor?,
+    explainMinimized: explainMinimized ?? this.explainMinimized,
     panelOpen: panelOpen ?? this.panelOpen,
     panelTab: panelTab ?? this.panelTab,
     search: search ?? this.search,

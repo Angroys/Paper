@@ -232,6 +232,41 @@ class HttpAiService implements AiService {
   });
 
   @override
+  Future<AiResult<GlossaryTerm>> updateGlossaryExplanation(
+    String glossaryTermId,
+    String explanation,
+  ) => _call<GlossaryTerm>(() async {
+    final text = explanation.trim();
+    if (text.isEmpty) {
+      return const AiFailure<GlossaryTerm>(
+        'explanation must not be empty',
+        retryable: false,
+      );
+    }
+    if (text.length > 4000) {
+      return const AiFailure<GlossaryTerm>(
+        'explanation is too long',
+        retryable: false,
+      );
+    }
+    final row = await _glossary.updateExplanation(glossaryTermId, text);
+    final term = GlossaryTerm.fromJson(row);
+    await _replaceCachedGlossary(term);
+    final cached = await cachedExplanation(term.term);
+    await _cacheExplanation(
+      Explanation(
+        term: term.term,
+        explanation: term.explanation,
+        createdAt: cached?.createdAt ?? term.createdAt,
+        paperId: term.paperId,
+        highlightId: term.highlightId,
+        glossaryTermId: term.id,
+      ),
+    );
+    return AiSuccess(term);
+  });
+
+  @override
   Future<AiResult<VisualAid>> visual(ExplanationRequest request) async {
     var explanation = (await cachedExplanation(request.term))?.explanation;
     if (explanation == null) {
@@ -368,6 +403,21 @@ class HttpAiService implements AiService {
   Future<void> _upsertCachedGlossary(GlossaryTerm term) async {
     final current = await _cachedGlossary(term.paperId) ?? const [];
     final next = [term, ...current.where((t) => t.id != term.id)];
+    await _db.writeKv(
+      _glossaryKey(term.paperId),
+      jsonEncode([for (final t in next) t.toJson()]),
+    );
+  }
+
+  Future<void> _replaceCachedGlossary(GlossaryTerm term) async {
+    final current = await _cachedGlossary(term.paperId) ?? const [];
+    final index = current.indexWhere((t) => t.id == term.id);
+    final next = <GlossaryTerm>[...current];
+    if (index < 0) {
+      next.insert(0, term);
+    } else {
+      next[index] = term;
+    }
     await _db.writeKv(
       _glossaryKey(term.paperId),
       jsonEncode([for (final t in next) t.toJson()]),

@@ -402,6 +402,34 @@
   "@explanationEmptyBody": {
     "description": "Explanation tab empty body. Max 100 chars."
   },
+  "explanationEmptyBodyNoText": "This PDF has no selectable text. Type a term above to get a plain-English explanation.",
+  "@explanationEmptyBodyNoText": {
+    "description": "Explanation tab empty body for scanned PDFs. Max 100 chars."
+  },
+  "explanationTypeTerm": "Type a term from this page",
+  "@explanationTypeTerm": {
+    "description": "Hint of the term field for PDFs without selectable text."
+  },
+  "explanationMinimize": "Show the page",
+  "@explanationMinimize": {
+    "description": "Tooltip: folds the floating explanation to one row."
+  },
+  "explanationExpand": "Show the explanation",
+  "@explanationExpand": {
+    "description": "Tooltip: opens the folded floating explanation again."
+  },
+  "definitionFromPaper": "Defined in the paper",
+  "@definitionFromPaper": {
+    "description": "Label above the paper's own defining sentence."
+  },
+  "definitionGeneral": "General explanation. No definition found in the text around this term.",
+  "@definitionGeneral": {
+    "description": "Shown when the text around a term does not define it."
+  },
+  "definitionGeneralNoText": "General explanation. No text from the paper was checked.",
+  "@definitionGeneralNoText": {
+    "description": "Shown when there is no paper text around the term, such as a typed term."
+  },
   "explanationPending": "Explaining “{term}”…",
   "@explanationPending": {
     "description": "Pending ExplanationCard label and semantics. Max 32 chars (excluding variable text).",
@@ -455,6 +483,14 @@
   "@explanationFormalHeading": {
     "description": "ExplanationCard section heading: formal definition. Max 24 chars."
   },
+  "explanationShowMore": "Show more",
+  "@explanationShowMore": {
+    "description": "Button that reveals the full explanation. Max 12 chars."
+  },
+  "explanationShowLess": "Show less",
+  "@explanationShowLess": {
+    "description": "Button that collapses the full explanation. Max 12 chars."
+  },
   "figureSaveHighlight": "Save highlight",
   "@figureSaveHighlight": {
     "description": "FigureSelectionBox primary button. Max 18 chars."
@@ -494,6 +530,41 @@
   "glossaryExplainAgain": "Explain again",
   "@glossaryExplainAgain": {
     "description": "GlossaryTermTile action, routes to Explanation tab. Max 18 chars."
+  },
+  "glossaryGoToSource": "Go to source, page {page}",
+  "@glossaryGoToSource": {
+    "description": "GlossaryTermTile source button with the highlight's 1-based page. Max 28 chars (excluding variable text).",
+    "placeholders": {
+      "page": {
+        "type": "int",
+        "example": "3",
+        "description": "1-based page"
+      }
+    }
+  },
+  "glossaryGoToSourceNoPage": "Go to source",
+  "@glossaryGoToSourceNoPage": {
+    "description": "GlossaryTermTile source button when the highlight has no page. Max 18 chars."
+  },
+  "glossaryCopy": "Copy glossary",
+  "@glossaryCopy": {
+    "description": "Glossary tab action that copies the glossary as Markdown. Max 18 chars."
+  },
+  "glossaryCopied": "Glossary copied",
+  "@glossaryCopied": {
+    "description": "Toast after copying the glossary. Max 24 chars."
+  },
+  "glossaryCorrect": "Correct this",
+  "@glossaryCorrect": {
+    "description": "GlossaryTermTile action: opens the inline definition editor. Max 18 chars."
+  },
+  "glossaryDefinitionLabel": "Definition",
+  "@glossaryDefinitionLabel": {
+    "description": "Inline definition editor field label. Max 18 chars."
+  },
+  "glossaryCorrectFailed": "Couldn’t save your correction. Try again.",
+  "@glossaryCorrectFailed": {
+    "description": "Inline definition editor error on save failure; the typed text stays. Max 60 chars."
   },
   "highlightColorYellow": "Yellow",
   "@highlightColorYellow": {
@@ -1307,7 +1378,7 @@
   "@readerGotIt": {
     "description": "Coach mark dismiss button. Max 18 chars."
   },
-  "readerNoTextLayer": "This PDF has no selectable text. Text highlights and Explain are off. Figures and pen marks still work.",
+  "readerNoTextLayer": "This PDF has no selectable text, so highlights are off. Type a term in the Explanation tab to have it explained.",
   "@readerNoTextLayer": {
     "description": "Banner for scanned PDFs. Max 120 chars."
   },

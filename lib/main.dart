@@ -14,6 +14,7 @@ import 'core/build_flags.dart';
 import 'core/core_providers.dart';
 import 'core/desktop_window.dart';
 import 'core/env.dart';
+import 'core/error_view.dart';
 import 'core/immersive.dart';
 import 'core/licenses.dart';
 import 'core/supabase_bootstrap.dart';
@@ -27,6 +28,7 @@ const Duration _splashCap = Duration(seconds: 2);
 /// [args] carries a `paper://` URL on a Windows cold start.
 Future<void> main(List<String> args) async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
+  installErrorView();
   FlutterNativeSplash.preserve(widgetsBinding: binding);
   final splashCap = Timer(_splashCap, FlutterNativeSplash.remove);
 
