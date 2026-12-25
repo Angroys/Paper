@@ -18,6 +18,7 @@ import 'package:paper/features/reader/reader_controller.dart';
 import 'package:paper/features/reader/reader_route.dart';
 import 'package:paper/features/reader/reader_screen.dart';
 import 'package:paper/features/reader/widgets/minimized_explanation.dart';
+import 'package:paper/features/reader/widgets/reader_chrome.dart';
 import 'package:paper/ui/ui.dart';
 import 'package:paper/sync/sync_providers.dart';
 
@@ -327,8 +328,11 @@ void main() {
     expect(c.read(explanationStackProvider('p1')).entries, hasLength(1));
   });
 
-  Future<ReaderController> pumpFloating(WidgetTester tester) async {
-    final c = await pumpReader(tester, size: const Size(800, 1280));
+  Future<ReaderController> pumpFloating(
+    WidgetTester tester, {
+    Size size = const Size(800, 1280),
+  }) async {
+    final c = await pumpReader(tester, size: size);
     final reader = ctrl(c)
       ..selectHighlight(
         'h1',
@@ -405,6 +409,39 @@ void main() {
     await tester.pump();
     expect(folded, findsNothing);
     expect(floating, findsNothing);
+  });
+
+  testWidgets('phone: the folded explanation sits above the tool dock', (
+    tester,
+  ) async {
+    await pumpFloating(tester, size: const Size(360, 640));
+    await tester.tap(find.byTooltip('Show the page'));
+    await tester.pump();
+    expect(
+      tester.getRect(folded).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(ToolDock)).top),
+    );
+  });
+
+  testWidgets('phone: the find bar fits and keeps a usable field', (
+    tester,
+  ) async {
+    final c = await pumpReader(tester, size: const Size(360, 640));
+    ctrl(c)
+      ..openSearch()
+      ..setSearchQuery('at')
+      ..reportSearchResults(total: 387, current: 1);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    // The test font is about twice as wide as Geist, so the counter takes
+    // more room here than on a phone.
+    expect(
+      tester.getSize(find.byKey(const ValueKey<String>('find-field'))).width,
+      greaterThan(60),
+    );
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    expect(find.byType(FindBar), findsNothing);
   });
 
   testWidgets('a scanned PDF offers a field to type a term', (tester) async {

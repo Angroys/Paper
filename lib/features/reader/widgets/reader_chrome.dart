@@ -217,7 +217,8 @@ class ReaderPill extends StatelessWidget {
 /// ≥ 640: back · title · tools · page navigator · find · sync · ···.
 /// < 640: back · title · find · sync · ··· (tools in the `ToolDock`, the
 /// page navigator in the menu). While find is open the [FindBar] replaces
-/// the tool / page / find controls.
+/// the tool / page / find controls; < 640 it takes the whole strip after
+/// back, because the title, sync and menu leave no room for the field.
 class ReaderToolbar extends ConsumerWidget {
   const ReaderToolbar({
     super.key,
@@ -240,6 +241,7 @@ class ReaderToolbar extends ConsumerWidget {
     final ctrl = ref.read(provider.notifier);
     final wide = WebBreakpoint.of(context).isSmUp;
     final pad = MediaQuery.viewPaddingOf(context);
+    final findOnly = searchOpen && !wide;
 
     final controls = <Widget>[
       if (searchOpen)
@@ -308,20 +310,24 @@ class ReaderToolbar extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: PaperSpacing.tw2 - 4),
-              Expanded(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 120),
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: PaperTypography.sectionTitle(c),
+              if (findOnly)
+                Expanded(child: FindBar(paperId: paperId))
+              else ...<Widget>[
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 120),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: PaperTypography.sectionTitle(c),
+                    ),
                   ),
                 ),
-              ),
-              for (final w in controls) ...<Widget>[
-                const SizedBox(width: PaperSpacing.tw2),
-                w,
+                for (final w in controls) ...<Widget>[
+                  const SizedBox(width: PaperSpacing.tw2),
+                  w,
+                ],
               ],
             ],
           ),

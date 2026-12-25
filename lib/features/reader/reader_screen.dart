@@ -452,10 +452,18 @@ class _PopoverLayer extends ConsumerWidget {
     Widget? popover;
     final selAnchor = selection?.anchor?.local;
     if (folded && selection == null && pickedId == null && citation == null) {
+      // Below 640 the tool dock, and above it the return pill, sit at the
+      // bottom of the pane; the row goes above them.
+      final narrow = !WebBreakpoint.of(context).isSmUp;
+      final returning = ref.watch(provider.select((s) => s.returnPage != null));
       return Positioned(
         left: 0,
         right: 0,
-        bottom: PaperSpacing.tw3 + MediaQuery.viewPaddingOf(context).bottom,
+        bottom:
+            PaperSpacing.tw6 +
+            MediaQuery.viewPaddingOf(context).bottom +
+            (narrow ? 36 + PaperSpacing.tw2 : 0) +
+            (returning ? 38 + PaperSpacing.tw2 : 0),
         child: Center(
           child: MinimizedExplanation(
             term:
